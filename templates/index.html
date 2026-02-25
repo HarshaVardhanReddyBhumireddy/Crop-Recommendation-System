@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CropSense — Smart Cultivation Advisor</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Crimson+Pro:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --soil:   #1e110a;
+            --bark:   #4a2e1e;
+            --moss:   #3a5a3a;
+            --leaf:   #5e9040;
+            --sprout: #96bf6a;
+            --cream:  #f4ede0;
+            --sun:    #ddb83e;
+            --rust:   #c04a30;
+            --warn:   #c8883a;
+            --card-bg: rgba(22, 12, 6, 0.72);
+        }
+
+        body {
+            background: var(--soil);
+            color: var(--cream);
+            font-family: 'Crimson Pro', Georgia, serif;
+            font-weight: 300;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* ── Ambient background ── */
+        body::before {
+            content: '';
+            position: fixed; inset: 0; z-index: 0; pointer-events: none;
+            background:
+                radial-gradient(ellipse 70% 55% at 15% 5%,  rgba(94,144,64,.14) 0%, transparent 65%),
+                radial-gradient(ellipse 55% 65% at 85% 90%, rgba(74,46,30,.55)  0%, transparent 65%),
+                url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='250' height='250'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='250' height='250' filter='url(%23n)' opacity='.05'/%3E%3C/svg%3E");
+        }
+
+        /* ── Drifting leaves ── */
+        .leaves { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+        .leaves i {
+            position: absolute;
+            display: block;
+            border-radius: 55% 0 55% 0;
+            opacity: 0;
+            animation: float linear infinite;
+        }
+        .leaves i:nth-child(1){ left:8%;  width:8px;  height:8px;  background:var(--leaf);   animation-duration:19s; animation-delay:0s;  }
+        .leaves i:nth-child(2){ left:22%; width:5px;  height:5px;  background:var(--sprout); animation-duration:23s; animation-delay:4s;  }
+        .leaves i:nth-child(3){ left:45%; width:7px;  height:7px;  background:var(--moss);   animation-duration:16s; animation-delay:8s;  }
+        .leaves i:nth-child(4){ left:67%; width:6px;  height:6px;  background:var(--leaf);   animation-duration:21s; animation-delay:2s;  }
+        .leaves i:nth-child(5){ left:83%; width:9px;  height:9px;  background:var(--sprout); animation-duration:26s; animation-delay:11s; }
+        .leaves i:nth-child(6){ left:35%; width:4px;  height:4px;  background:var(--sun);    animation-duration:18s; animation-delay:15s; }
+
+        @keyframes float {
+            0%   { transform: translateY(105vh) rotate(0deg);   opacity: 0;    }
+            8%   { opacity: .22; }
+            92%  { opacity: .12; }
+            100% { transform: translateY(-8vh)  rotate(400deg); opacity: 0;    }
+        }
+
+        /* ── Layout ── */
+        .page { position: relative; z-index: 1; max-width: 1000px; margin: 0 auto; padding: 0 1.8rem 5rem; }
+
+        /* ── Header ── */
+        header {
+            padding: 3.2rem 0 1.6rem;
+            display: flex; align-items: flex-end; gap: 1.4rem;
+            animation: up .8s ease both;
+        }
+        .logo { width: 54px; height: 54px; flex-shrink: 0; }
+        .brand h1 {
+            font-family: 'Playfair Display', serif;
+            font-size: clamp(1.9rem, 4.5vw, 3rem);
+            font-weight: 900; letter-spacing: -.02em; line-height: 1;
+        }
+        .brand h1 em { color: var(--sprout); font-style: normal; }
+        .brand p {
+            margin-top: .35rem;
+            font-size: .78rem; letter-spacing: .22em; text-transform: uppercase;
+            color: rgba(244,237,224,.35);
+        }
+
+        .rule {
+            height: 1px; margin-bottom: 2.4rem;
+            background: linear-gradient(90deg, transparent, var(--leaf), var(--sprout), var(--leaf), transparent);
+            opacity: .35;
+            animation: up .8s .12s ease both;
+        }
+
+        .tagline {
+            max-width: 580px; margin-bottom: 2.4rem;
+            animation: up .8s .22s ease both;
+        }
+        .tagline p {
+            font-size: 1.15rem; font-style: italic; line-height: 1.75;
+            color: rgba(244,237,224,.65);
+        }
+
+        /* ── Card ── */
+        .card {
+            background: var(--card-bg);
+            border: 1px solid rgba(94,144,64,.18);
+            border-radius: 5px;
+            padding: 2.6rem 2.8rem;
+            backdrop-filter: blur(16px);
+            position: relative; overflow: hidden;
+            animation: up .8s .32s ease both;
+        }
+        .card::before {
+            content: '';
+            position: absolute; top: 0; left: 0; right: 0; height: 3px;
+            background: linear-gradient(90deg, var(--moss), var(--leaf), var(--sprout), var(--sun));
+        }
+
+        .card-head { margin-bottom: 1.8rem; }
+        .card-head h2 {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.35rem; font-weight: 700; color: var(--sprout);
+        }
+        .card-head p {
+            margin-top: .25rem; font-size: .85rem;
+            color: rgba(244,237,224,.32); letter-spacing: .08em;
+        }
+
+        /* ── Alert banners ── */
+        .banners { display: flex; flex-direction: column; gap: .7rem; margin-bottom: 1.6rem; }
+        .banner {
+            display: flex; gap: .7rem; align-items: flex-start;
+            padding: .8rem 1rem; border-radius: 3px;
+            font-size: .92rem; line-height: 1.5;
+        }
+        .banner-icon { flex-shrink: 0; margin-top: 1px; }
+        .banner.error { background: rgba(192,74,48,.2); border: 1px solid rgba(192,74,48,.4); color: #f0a090; }
+        .banner.warn  { background: rgba(200,136,58,.18); border: 1px solid rgba(200,136,58,.35); color: #e0b870; }
+        .banner ul    { padding-left: 1rem; margin: 0; }
+        .banner ul li { margin-bottom: .15rem; }
+
+        /* ── Form grid ── */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.4rem 2rem;
+        }
+        @media(max-width: 700px){ .grid { grid-template-columns: 1fr 1fr; } }
+        @media(max-width: 460px){ .grid { grid-template-columns: 1fr; } .card { padding: 1.8rem 1.3rem; } }
+
+        .field { display: flex; flex-direction: column; gap: .38rem; }
+        .field.wide { grid-column: 1 / -1; }
+
+        .field label {
+            font-size: .72rem; letter-spacing: .2em; text-transform: uppercase;
+            color: rgba(244,237,224,.4);
+            display: flex; justify-content: space-between;
+        }
+        .field label span { color: var(--sprout); font-style: italic; letter-spacing: 0; text-transform: none; }
+
+        .field input {
+            background: rgba(244,237,224,.05);
+            border: 1px solid rgba(244,237,224,.11);
+            border-radius: 3px;
+            color: var(--cream);
+            font-family: 'Crimson Pro', serif;
+            font-size: 1.08rem; font-weight: 300;
+            padding: .62rem .85rem;
+            width: 100%; outline: none;
+            transition: border-color .2s, background .2s, box-shadow .2s;
+            -moz-appearance: textfield;
+        }
+        input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; }
+        input::placeholder { color: rgba(244,237,224,.18); font-style: italic; }
+        input:focus  { border-color: var(--leaf); background: rgba(94,144,64,.09); box-shadow: 0 0 0 3px rgba(94,144,64,.12); }
+        input.bad    { border-color: var(--rust) !important; background: rgba(192,74,48,.09) !important; box-shadow: 0 0 0 3px rgba(192,74,48,.1) !important; }
+        input.clipped{ border-color: var(--warn); background: rgba(200,136,58,.08); }
+
+        .hint { font-size: .7rem; color: rgba(244,237,224,.25); letter-spacing: .03em; }
+        .ferr { font-size: .76rem; color: #f09078; display: none; }
+        .fwrn { font-size: .76rem; color: #e0b870; display: none; }
+        .ferr.on, .fwrn.on { display: block; }
+
+        /* ── Actions ── */
+        .actions { margin-top: 2rem; display: flex; gap: 1.2rem; flex-wrap: wrap; align-items: center; }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--moss), var(--leaf));
+            border: none; border-radius: 3px;
+            color: var(--cream);
+            font-family: 'Playfair Display', serif;
+            font-size: .98rem; font-weight: 700; letter-spacing: .07em;
+            padding: .88rem 2.5rem;
+            cursor: pointer; overflow: hidden; position: relative;
+            transition: transform .18s, box-shadow .18s;
+        }
+        .btn-primary::after {
+            content: ''; position: absolute; inset: 0;
+            background: linear-gradient(135deg, transparent 40%, rgba(255,255,255,.1));
+            pointer-events: none;
+        }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(94,144,64,.35); }
+        .btn-primary:active { transform: translateY(0); }
+
+        .btn-ghost {
+            background: none;
+            border: 1px solid rgba(244,237,224,.14);
+            border-radius: 3px;
+            color: rgba(244,237,224,.4);
+            font-family: 'Crimson Pro', serif;
+            font-size: .95rem;
+            padding: .87rem 1.6rem;
+            cursor: pointer;
+            transition: border-color .18s, color .18s;
+        }
+        .btn-ghost:hover { border-color: rgba(244,237,224,.4); color: var(--cream); }
+
+        /* ── Result ── */
+        .result {
+            margin-top: 2.2rem;
+            animation: pop .6s cubic-bezier(.34,1.56,.64,1) both;
+        }
+        .result-inner {
+            background: linear-gradient(135deg, rgba(58,90,58,.45), rgba(22,12,6,.65));
+            border: 1px solid rgba(150,191,106,.32);
+            border-radius: 4px;
+            padding: 1.7rem 1.9rem;
+            position: relative; overflow: hidden;
+        }
+        .result-inner::after {
+            content: '✦';
+            position: absolute; right: 1.4rem; top: .9rem;
+            font-size: 2.4rem; color: rgba(150,191,106,.1);
+            pointer-events: none;
+        }
+        .result-tag {
+            font-size: .7rem; letter-spacing: .22em; text-transform: uppercase;
+            color: var(--sprout); margin-bottom: .5rem;
+        }
+        .result-text {
+            font-family: 'Playfair Display', serif;
+            font-size: clamp(1.2rem, 3vw, 1.8rem);
+            font-weight: 700; line-height: 1.3;
+        }
+        .result-text strong { color: var(--sun); font-style: italic; }
+        .result-sub {
+            margin-top: .55rem; font-size: .9rem; font-style: italic;
+            color: rgba(244,237,224,.38);
+        }
+
+        /* ── Footer ── */
+        footer {
+            margin-top: 3rem; text-align: center;
+            font-size: .76rem; letter-spacing: .1em;
+            color: rgba(244,237,224,.16);
+        }
+
+        @keyframes up  { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
+        @keyframes pop { from { opacity:0; transform:scale(.93) translateY(10px); } to { opacity:1; transform:scale(1) translateY(0); } }
+    </style>
+</head>
+<body>
+
+<div class="leaves"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+
+<div class="page">
+
+    <header>
+        <svg class="logo" viewBox="0 0 54 54" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="27" cy="27" r="26" stroke="rgba(150,191,106,.22)" stroke-width="1"/>
+            <path d="M27 45 C27 45 13 36 13 24 C13 16.8 18.8 11 26 11 C26.7 11 27.3 11.05 28 11.14" stroke="#5e9040" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+            <path d="M27 45 C27 45 41 36 41 24 C41 16.8 35.2 11 28 11" stroke="#96bf6a" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+            <path d="M27 45 L27 21" stroke="#ddb83e" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="2 3"/>
+            <circle cx="27" cy="21" r="2.8" fill="#ddb83e" opacity=".85"/>
+        </svg>
+        <div class="brand">
+            <h1>Crop<em>Sense</em></h1>
+            <p>Smart Cultivation Advisor</p>
+        </div>
+    </header>
+
+    <div class="rule"></div>
+
+    <div class="tagline">
+        <p>Enter your soil composition and local climate data — our Random Forest model will recommend the optimal crop for your field.</p>
+    </div>
+
+    <div class="card">
+        <div class="card-head">
+            <h2>Field Analysis</h2>
+            <p>Soil &amp; environmental parameters · Values outside the training range are automatically clipped</p>
+        </div>
+
+        {% if errors or warnings %}
+        <div class="banners">
+            {% if errors %}
+            <div class="banner error">
+                <span class="banner-icon">✕</span>
+                <div><strong>Please fix the following:</strong>
+                    <ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+                </div>
+            </div>
+            {% endif %}
+            {% if warnings %}
+            <div class="banner warn">
+                <span class="banner-icon">⚠</span>
+                <div><strong>The following values were clipped to the training range:</strong>
+                    <ul>{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        <form id="cropForm" action="/predict" method="POST" novalidate>
+            <div class="grid">
+                {% for feat in features %}
+                <div class="field {% if loop.last %}wide{% endif %}">
+                    <label>{{ feat.label }} <span>{{ feat.unit }}</span></label>
+                    <input
+                        type="number"
+                        name="{{ feat.key }}"
+                        id="{{ feat.key }}"
+                        placeholder="{{ feat.placeholder }}"
+                        value="{{ form_data[feat.key] if form_data and feat.key in form_data else '' }}"
+                        data-min="{{ feat.min }}"
+                        data-max="{{ feat.max }}"
+                        data-label="{{ feat.label }}"
+                        data-unit="{{ feat.unit }}"
+                        step="any"
+                        autocomplete="off">
+                    <div class="hint">Range: {{ feat.min }} – {{ feat.max }} {{ feat.unit }}</div>
+                    <div class="ferr" id="err-{{ feat.key }}"></div>
+                    <div class="fwrn" id="wrn-{{ feat.key }}"></div>
+                </div>
+                {% endfor %}
+            </div>
+
+            <div class="actions">
+                <button type="submit" class="btn-primary">Recommend Crop →</button>
+                <button type="button" class="btn-ghost" onclick="resetForm()">Clear Fields</button>
+            </div>
+        </form>
+
+        {% if result %}
+        <div class="result">
+            <div class="result-inner">
+                <div class="result-tag">Recommendation</div>
+                <div class="result-text">
+                    <strong>{{ crop }}</strong> is the best crop to cultivate here.
+                </div>
+                <div class="result-sub">Based on your soil &amp; climate parameters — Random Forest classifier, 99.3% accuracy.</div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <footer>CropSense &nbsp;·&nbsp; Machine Learning Crop Advisory &nbsp;·&nbsp; Random Forest Classifier</footer>
+</div>
+
+<script>
+(function () {
+    // Grab all inputs with data-min/max attributes
+    const inputs = document.querySelectorAll('input[data-min]');
+
+    function clearState(inp) {
+        inp.classList.remove('bad', 'clipped');
+        const errEl = document.getElementById('err-' + inp.name);
+        const wrnEl = document.getElementById('wrn-' + inp.name);
+        if (errEl) { errEl.textContent = ''; errEl.classList.remove('on'); }
+        if (wrnEl) { wrnEl.textContent = ''; wrnEl.classList.remove('on'); }
+    }
+
+    function validateOne(inp) {
+        clearState(inp);
+        const raw   = inp.value.trim();
+        const label = inp.dataset.label;
+        const unit  = inp.dataset.unit;
+        const lo    = parseFloat(inp.dataset.min);
+        const hi    = parseFloat(inp.dataset.max);
+        const errEl = document.getElementById('err-' + inp.name);
+        const wrnEl = document.getElementById('wrn-' + inp.name);
+
+        if (raw === '') {
+            inp.classList.add('bad');
+            errEl.textContent = label + ' is required.';
+            errEl.classList.add('on');
+            return false;
+        }
+        const val = parseFloat(raw);
+        if (isNaN(val) || !isFinite(val)) {
+            inp.classList.add('bad');
+            errEl.textContent = label + ' must be a valid number.';
+            errEl.classList.add('on');
+            return false;
+        }
+        if (val < lo) {
+            inp.classList.add('clipped');
+            wrnEl.textContent = '⚠ Below min (' + lo + ' ' + unit + ') — will be clipped on submit.';
+            wrnEl.classList.add('on');
+        } else if (val > hi) {
+            inp.classList.add('clipped');
+            wrnEl.textContent = '⚠ Above max (' + hi + ' ' + unit + ') — will be clipped on submit.';
+            wrnEl.classList.add('on');
+        }
+        return true;
+    }
+
+    // Live feedback on blur; clear on input
+    inputs.forEach(inp => {
+        inp.addEventListener('blur',  () => validateOne(inp));
+        inp.addEventListener('input', () => clearState(inp));
+    });
+
+    // Prevent submit if any field is invalid
+    document.getElementById('cropForm').addEventListener('submit', function (e) {
+        let ok = true;
+        inputs.forEach(inp => { if (!validateOne(inp)) ok = false; });
+        if (!ok) {
+            e.preventDefault();
+            const firstBad = document.querySelector('input.bad');
+            if (firstBad) firstBad.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    });
+
+    window.resetForm = function () {
+        document.getElementById('cropForm').reset();
+        inputs.forEach(inp => clearState(inp));
+    };
+})();
+</script>
+</body>
+</html>
